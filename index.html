@@ -1,0 +1,1121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Broadside</title>
+<style>
+  body { margin: 0; background: #0b1a26; color: #dbe7ee; font: 14px system-ui, sans-serif; text-align: center; }
+  nav { padding: 8px; background: #071219; }
+  button, select, input { font: inherit; color: inherit; background: #17364c; border: 1px solid #35607c; border-radius: 4px; padding: 5px 10px; margin: 2px; }
+  button { cursor: pointer; }
+  button.on { background: #b5762a; }
+  #boats button { width: 210px; min-height: 76px; vertical-align: top; }
+  #boats { max-width: 900px; margin: 0 auto; }
+  input { width: 4.5em; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; max-height: calc(100vh - 370px); touch-action: none; }
+  #battle > p { margin: 2px; }
+  #battle > p button { padding: 1px 6px; margin: 1px; font-size: 12px; }
+  details { display: inline-block; max-width: 900px; }
+  [hidden] { display: none !important; }
+  section { display: none; padding: 6px; }
+  section.on { display: block; }
+  .stage { position: relative; display: inline-block; max-width: 100%; }
+  #c4 { max-height: 70vh; }
+  #dock { max-height: 55vh; overflow: auto; }
+  #weapons button[data-state] { outline: 2px solid #ffd35a; font-weight: 700; }
+  #weapons button[data-state]::after { content: " ✓ " attr(data-state); color: #ffd35a; }
+  button.big { font-size: 1.15em; padding: 8px 14px; }
+  #fire { background: #8a2b1c; }
+  #hud, #feed { position: absolute; top: 8px; pointer-events: none; font: 600 13px ui-monospace, monospace; text-shadow: 0 0 4px #000; white-space: pre; }
+  #hud { left: 10px; text-align: left; background: rgba(4, 16, 26, .55); padding: 4px 8px; border-radius: 4px; }
+  #feed { right: 10px; text-align: right; }
+  #hitmark { position: absolute; pointer-events: none; font-size: 30px; transform: translate(-50%, -50%); opacity: 0; }
+  #radar { position: absolute; right: 8px; bottom: 8px; width: 210px; height: 210px; opacity: .85; pointer-events: none; border: 1px solid #35607c; }
+  #msg { min-height: 1.4em; margin: 4px; font-weight: 600; }
+  .boards { display: flex; gap: 28px; justify-content: center; flex-wrap: wrap; }
+  .grid { display: grid; grid-template-columns: repeat(10, 32px); gap: 2px; }
+  .grid button { width: 32px; height: 32px; padding: 0; margin: 0; border-radius: 2px; }
+  .grid .ship { background: #6d7f8b; }
+  .grid .miss { background: #0d2433; color: #7fa4bb; }
+  .grid .hit { background: #c4601f; }
+  .grid .sunk { background: #7d1f1f; }
+</style>
+</head>
+<body>
+<nav>
+  <strong>BROADSIDE</strong>
+  <button data-mode="grid">Grid battle</button>
+  <button data-mode="real">Carrier chart</button>
+  <button data-mode="three">3D carrier command</button>
+  <button data-mode="auto">Battle simulator</button>
+</nav>
+<div id="msg" role="status" aria-live="polite"></div>
+
+<section id="grid">
+  <p><button id="rotate">Rotate (R)</button><button id="random">Place randomly</button><button id="newgrid">New game</button></p>
+  <div class="boards">
+    <div><h3>American waters (yours)</h3><div class="grid" id="mine"></div></div>
+    <div><h3>Chinese waters</h3><div class="grid" id="theirs"></div></div>
+  </div>
+</section>
+
+<section id="arena">
+  <div id="pick">
+    <h2>Choose your boat</h2>
+    <p>You are America. Both sides have two of every boat. Only America has the mothership.</p>
+    <div id="boats"></div>
+  </div>
+  <div id="battle">
+  <p>
+    <button id="restart">New battle</button>
+    <button id="fire" class="big">🔥 FIRE (hold Space)</button><button id="autofire" class="big">Auto fire: off</button><button id="pickt" class="big">🎯 Pick a target</button>
+    <button id="planes" class="big">Z ✈ Pick a plane</button><button id="ship" class="big">X 🚢 Pick a ship</button><span id="quick"></span>
+    <span id="weapons"><br><b>🔫 Pick your weapons</b> (press = on, keeps firing; press again = off. None picked = all of them)<br><button id="cannon">G Cannons</button><button id="mg">M Machine gun</button><button id="torps">T Torpedoes</button><button id="missile">F Missile</button><button id="salvo">N Salvo</button><button id="rail">H Railgun</button><button id="barrage">B Rockets</button><button id="mega">J Mega shell</button><button id="longgun">Long gun</button><button id="autocannon">Autocannon</button><button id="storm">K Missile storm</button><button id="cruise">I Cruise missile</button><button id="hypersonic">Hypersonic missile</button><button id="ballistic">Ballistic missile</button><button id="artillery">Rocket artillery</button><button id="broadside">Broadside</button><button id="cluster">O Cluster rocket</button><button id="napalm">' Fire bomb</button><button id="strike30">Y Air strike</button><button id="asroc">Rocket torpedo</button><button id="ring">` Torpedo ring</button><button id="depth">, Depth charges</button><button id="sam">Anti-air missiles</button><button id="flak">Flak burst</button><button id="flares">C Flares</button><button id="emp">/ EMP</button><button id="dropmine">. Drop mine</button><button id="smoke">Smoke screen</button><button id="beam">Laser beam</button><button id="orbital">Orbital strike</button><button id="nuke">☢ Tactical nuke</button><button id="abm">Missile interceptor</button></span><br>
+    <details id="more"><summary>More: fly a plane yourself, helicopters, dive</summary>
+    <span id="flybtns"></span><button id="squad">5 Helicopter squadron</button>
+    <button id="sub">Pick a submarine</button><button id="undo">⌫ Call back last ship</button>
+    <br>
+    <button id="recall">R Recall</button><button id="dive">P Dive / surface</button><button id="laser">L Laser defence</button><button id="guard">⇧⏎ Send a patrol plane</button><button id="turrets">; Auto turrets</button>
+    <button id="boats12">⏎ Pick a patrol boat</button>
+    </details>
+    <details><summary>How to play</summary><b>Easy way:</b> press 🎯 Pick a target (or click an enemy), then SHOOT IT. Or then hold Space (or turn Auto fire on). Z picks a plane, X picks a ship, Enter picks a patrol boat (the battle pauses while you choose).<br><b>Mothership:</b> Esc closes a menu · Backspace calls the last ship back<br><b>Ship:</b> W/S throttle · A/D rudder · click an enemy ship to set the target · F/N missiles lock on to whatever the mouse points at (ship, plane, helicopter, torpedo, missile) · K missile storm · J mega shell · M machine gun on/off · hold G cannons · B rocket barrage · F missile · N eight-missile salvo · T torpedoes · H railgun · C decoy flares against missiles (aim with the mouse)<span id="extra3d"> · Q/E look · wheel zoom (zoom in to watch your crew)</span>
+    <br><b>Plane:</b> A/D turn · W/S faster/slower · Space rocket, bomb or torpedo · hold Shift machine gun · Tab next plane · V back to ship (the plane flies itself) · R recall all
+    <br><b>Helicopter:</b> A/D turn · W faster · S hover · Space bomb · hold Shift machine gun · X torpedo · Z missile at what the mouse points at</details>
+  </p>
+  <div id="confirm" hidden><b id="confirmtext"></b> <button id="yes" class="big">🔥 SHOOT IT</button><button id="no" class="big">Not this one</button></div>
+  <div id="dock" hidden>
+    <h3 id="docktitle"></h3>
+    <div id="docklist"></div>
+    <p><button id="deployall">Launch a whole fleet (up to 100)</button><button id="undoall">Call ALL back</button><button id="dockclose">Close (Esc)</button></p>
+  </div>
+  <div class="stage">
+    <canvas id="c2" width="860" height="860"></canvas>
+    <canvas id="c3" width="1200" height="700"></canvas>
+    <canvas id="radar" width="420" height="420"></canvas>
+    <div id="hud"></div><div id="feed"></div><div id="hitmark">✕</div>
+  </div>
+  </div>
+</section>
+
+<section id="auto">
+  <p>Carriers launch their own aircraft.</p>
+  <p id="fleetA">American fleet: </p>
+  <p id="fleetB">Chinese fleet: </p>
+  <p>Battles <input id="runs" type="number" value="500" min="1" max="5000">
+    <button id="runbatch">Run battles</button><button id="watch">Watch one</button></p>
+  <p id="result"></p>
+  <canvas id="c4" width="700" height="700"></canvas>
+</section>
+
+<script src="sim.js"></script>
+<script src="fx.js"></script>
+<script src="models.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const COLORS = ['#5fb3ff', '#ff6b5f'];
+const say = t => { if ($('msg').textContent !== t) $('msg').textContent = t; };
+let mode = 'grid', world = null;
+const keys = new Set();
+
+// ---- sound ----
+const boom = (cutoff, vol) => FX.sound('grid' + cutoff, cutoff, 0.8, vol);
+addEventListener('pointerdown', FX.unlock);
+addEventListener('keydown', FX.unlock);
+
+// ---- grid battle ----
+let me, cpu, horiz = true, over = false, cpuBusy = false, gridTimer;
+const gridRand = Sim.rng(Date.now() | 0);
+
+function newGrid() {
+  clearTimeout(gridTimer);
+  me = Sim.newBoard();
+  cpu = Sim.randomFleet(Sim.newBoard(), gridRand);
+  over = cpuBusy = false;
+  drawGrid();
+  say(placing());
+}
+const placing = () => me.ships.length < Sim.FLEET.length
+  ? `Place your ${Sim.FLEET[me.ships.length][0]} (${Sim.FLEET[me.ships.length][1]} squares)`
+  : 'Fire on the Chinese waters';
+
+for (const id of ['mine', 'theirs']) {
+  for (let i = 0; i < Sim.N * Sim.N; i++) {
+    const b = document.createElement('button');
+    b.setAttribute('aria-label', `${id === 'mine' ? 'American' : 'Chinese'} ${'ABCDEFGHIJ'[i % 10]}${Math.floor(i / 10) + 1}`);
+    b.onclick = () => (id === 'mine' ? clickMine(i) : clickTheirs(i));
+    $(id).append(b);
+  }
+}
+function drawGrid() {
+  for (const [id, board, show] of [['mine', me, true], ['theirs', cpu, over]]) {
+    [...$(id).children].forEach((b, i) => {
+      const s = board.shots[i];
+      b.className = s || (show && board.ships.some(sh => sh.includes(i)) ? 'ship' : '');
+      b.textContent = s === 'miss' ? '•' : s ? '✕' : '';
+    });
+  }
+}
+function clickMine(i) {
+  if (me.ships.length >= Sim.FLEET.length) return;
+  if (!Sim.place(me, Sim.FLEET[me.ships.length][1], i % 10, Math.floor(i / 10), horiz)) return say('It does not fit there');
+  drawGrid(); say(placing());
+}
+function clickTheirs(i) {
+  if (over || cpuBusy) return;
+  if (me.ships.length < Sim.FLEET.length) return say(placing());
+  const r = Sim.fire(cpu, i);
+  if (!r) return;
+  boom(r === 'miss' ? 400 : 1200, 0.4);
+  drawGrid();
+  if (Sim.lost(cpu)) { over = true; return say('You win!'); }
+  say(`Your shot: ${r}. Enemy is aiming…`);
+  cpuBusy = true;
+  gridTimer = setTimeout(() => {
+    const back = Sim.fire(me, Sim.cpuShot(me, gridRand));
+    boom(back === 'miss' ? 300 : 900, 0.4);
+    cpuBusy = false;
+    if (Sim.lost(me)) over = true;
+    drawGrid();
+    say(over ? 'The American fleet is sunk. China wins.' : `Chinese shot: ${back}. Your turn.`);
+  }, 500);
+}
+$('rotate').onclick = () => { horiz = !horiz; say(`${placing()} — ${horiz ? 'horizontal' : 'vertical'}`); };
+$('random').onclick = () => { if (!over) { Sim.randomFleet(me, gridRand); drawGrid(); say(placing()); } };
+$('newgrid').onclick = newGrid;
+
+// ---- top-down chart (also the radar in 3D) ----
+const PART = { fire: '255,140,40', flash: '255,240,190', smoke: '70,70,75', spray: '225,242,255', wake: '200,230,245', shipwake: '200,230,245', flak: '30,30,30' };
+function hull(g, L, W) {
+  g.beginPath(); g.moveTo(L / 2, 0); g.lineTo(L / 4, W / 2); g.lineTo(-L / 2, W / 2);
+  g.lineTo(-L / 2, -W / 2); g.lineTo(L / 4, -W / 2); g.fill();
+}
+// the sea is too big to show at once: the chart follows your ship (or the plane you are flying)
+function chartView(w, radar) {
+  const c = w.piloted || w.player || { x: 0, y: 0 };
+  return { x: c.x, y: c.y, half: !w.player ? 5500 : radar ? 6000 : 3500 };
+}
+function draw2d(canvas, w, radar) {
+  const g = canvas.getContext('2d'), size = canvas.width, view = chartView(w, radar), k = size / (view.half * 2), big = radar ? 2.2 : 1;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = '#0b2a40'; g.fillRect(0, 0, size, size);
+  g.setTransform(k, 0, 0, k, size / 2 - view.x * k, size / 2 - view.y * k);
+  g.strokeStyle = '#1d4560'; g.lineWidth = 6;
+  for (let r = 1000; r <= Sim.SEA; r += 1000) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+  if (!radar) for (const p of FX.parts) {
+    g.fillStyle = `rgba(${PART[p.kind]},${(p.kind === 'wake' || p.kind === 'shipwake' ? 0.25 : 0.8) * (1 - p.age / p.life)})`;
+    g.beginPath(); g.arc(p.x, p.y, p.size * (1 + p.age / p.life), 0, 7); g.fill();
+  }
+  for (const s of w.ships) {
+    const c = Sim.CLASSES[s.key], L = c.len * big;
+    g.save(); g.translate(s.x, s.y); g.rotate(s.heading);
+    g.fillStyle = s.hp > 0 ? COLORS[s.team] : '#333';
+    if (s.dived && s.hp > 0) g.globalAlpha = 0.45;
+    hull(g, L, L / (c.air ? 4 : c.sub ? 7 : 5));
+    if (c.air) { g.fillStyle = '#222b31'; g.fillRect(-L * 0.45, -L / 24, L * 0.85, L / 12); }
+    g.restore();
+    if (s.hp > 0) {
+      g.fillStyle = '#000'; g.fillRect(s.x - 70, s.y - L / 2 - 40, 140, 14);
+      g.fillStyle = s === w.player ? '#ffd257' : COLORS[s.team];
+      g.fillRect(s.x - 70, s.y - L / 2 - 40, 140 * s.hp / s.maxHp, 14);
+    }
+  }
+  for (const p of w.boats) {
+    g.fillStyle = p.team ? '#ffd0c8' : '#e8f4ff';
+    g.save(); g.translate(p.x, p.y); g.rotate(p.heading); hull(g, 22 * big, 7 * big); g.restore();
+  }
+  const t = w.player?.target;
+  if (t && t.hp > 0) { g.strokeStyle = '#ffd257'; g.lineWidth = 12; g.strokeRect(t.x - 140, t.y - 140, 280, 280); }
+  for (const p of w.planes) {
+    const z = 34 * big;
+    g.save(); g.translate(p.x, p.y); g.rotate(p.heading);
+    g.fillStyle = { fighter: '#fff', interceptor: '#7ff6ff', strike: '#ff9d3d', bomber: '#ffd257', torpedo: '#8dffb0', heavy: '#c9a06a', stealth: '#9a9aff', gunship: '#d0ff5a', drone: '#bbb', stealthfighter: '#b0b0ff', rocketplane: '#ff7070', jetbomber: '#ffb347', fortress: '#d8c8a8', reaper: '#e8e8e8', tdrone: '#8fe8d0', seaplane: '#9ad0ff', tiltrotor: '#c0f090', scramjet: '#ff90d0', glider: '#d0c0ff', guard: '#ffffff', nightfighter: '#8090ff', missilebomber: '#ffc0a0', bunker: '#c0a080', kamikaze: '#ff5050', asw: '#50e0ff', blimp: '#f0f0c0', lightjet: '#d0f0ff', superiority: '#ffffa0', strategic: '#d0b090', hgunship: '#a0d060', multirole: '#fff6b0', attack: '#7dff7d', carpet: '#e0c090', patrol: '#60ffd0', helo: '#e59bff' }[p.type];
+    if (p.team) g.fillStyle = '#ff8f85';
+    g.beginPath(); g.moveTo(z, 0); g.lineTo(-z * 0.6, z * 0.8); g.lineTo(-z * 0.2, 0); g.lineTo(-z * 0.6, -z * 0.8); g.fill();
+    if (p.type === 'helo') { g.strokeStyle = g.fillStyle; g.lineWidth = 5 * big; g.beginPath(); g.arc(0, 0, z, 0, 7); g.stroke(); }
+    g.restore();
+  }
+  const q = w.piloted;
+  if (q) {
+    g.strokeStyle = '#ffd257'; g.lineWidth = 8 * big;
+    g.beginPath(); g.arc(q.x, q.y, 70 * big, 0, 7); g.stroke();
+    if (q.ammo) {
+      const a = Sim.impact(q);
+      g.beginPath();
+      if (q.type === 'torpedo') { g.moveTo(q.x, q.y); g.lineTo(q.x + Math.cos(q.heading) * 700, q.y + Math.sin(q.heading) * 700); }
+      else g.arc(a.x, a.y, 35, 0, 7);
+      g.stroke();
+    }
+  }
+  g.lineWidth = 9 * big;
+  for (const m of w.missiles) { g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(m.x - Math.cos(m.heading) * 90, m.y - Math.sin(m.heading) * 90); g.stroke(); }
+  for (const o of w.torpedoes) { g.strokeStyle = o.team ? '#ff5b4d' : '#9fe8ff'; g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(o.x - Math.cos(o.heading) * 70, o.y - Math.sin(o.heading) * 70); g.stroke(); }
+  g.fillStyle = '#7ce0c3';
+  for (const a of w.zoo?.list ?? []) if (!radar) { g.beginPath(); g.ellipse(a.x, a.y, 16 * big, 7 * big, a.heading, 0, 7); g.fill(); }
+  g.fillStyle = '#ff4df0';
+  for (const m of w.mines) { g.beginPath(); g.arc(m.x, m.y, 14 * big, 0, 7); g.fill(); }
+  g.fillStyle = '#ffe9a8';
+  for (const sh of w.shells) {
+    if (sh.t < 0) continue;
+    const u = sh.t / sh.T;
+    g.beginPath();
+    g.arc(sh.x0 + (sh.x1 - sh.x0) * u, sh.y0 + (sh.y1 - sh.y0) * u, (sh.blast ? 30 : 8) * big, 0, 7);
+    g.fill();
+  }
+}
+
+// ---- 3D view ----
+let three, look = 0, zoom = 1;
+
+async function init3d() {
+  const T = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+  const renderer = new T.WebGLRenderer({ canvas: $('c3'), antialias: true });
+  renderer.setSize(1200, 700, false);
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  const scene = new T.Scene();
+  scene.fog = new T.Fog('#9db8c9', 1800, 7500);
+  const camera = new T.PerspectiveCamera(55, 1200 / 700, 1, 20000);
+  const sunDir = new T.Vector3(0.6, 0.45, -0.66).normalize();
+  const sun = new T.DirectionalLight('#ffe8c4', 2.4); sun.position.copy(sunDir);
+  scene.add(sun, sun.target, new T.HemisphereLight('#cfe4ff', '#1a3346', 0.45));
+  // real shadows, only around whatever the camera follows, to keep them sharp and cheap
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -450, right: 450, top: 450, bottom: -450, near: 100, far: 2200 });
+  sun.shadow.normalBias = 1.5;
+
+  const canvasTex = (w, h, paint) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    paint(c.getContext('2d'), w, h);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  };
+  // sky all around: haze at the horizon, the sun where the light comes from, and clouds.
+  // It is also the environment map, so the sea and the hulls reflect it.
+  const sky = canvasTex(2048, 1024, (g, w, h) => {
+    const grad = g.createLinearGradient(0, 0, 0, h);
+    for (const [at, color] of [[0, '#1d4f8c'], [0.3, '#4f86bd'], [0.46, '#a9c6da'], [0.5, '#c4d4dd'], [0.51, '#3d6076'], [1, '#0b2436']]) grad.addColorStop(at, color);
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    const blob = (x, y, rx, ry, color) => {
+      g.save(); g.translate(x, y); g.scale(rx, ry);
+      const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, color); r.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = r; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
+    };
+    for (let i = 0; i < 90; i++) { // cloud banks, each a cluster of soft puffs
+      const x = Math.random() * w, y = h * (0.25 + Math.random() * 0.21), size = 20 + (0.48 - y / h) * 260;
+      for (let j = 0; j < 14; j++) blob(x + (Math.random() - 0.5) * size * 3, y + (Math.random() - 0.6) * size * 0.5, size * (0.4 + Math.random()), size * 0.3, 'rgba(255,255,255,0.28)');
+    }
+    const sx = (Math.atan2(sunDir.z, sunDir.x) / (Math.PI * 2) + 0.5) * w, sy = (0.5 - Math.asin(sunDir.y) / Math.PI) * h;
+    blob(sx, sy, 190, 190, 'rgba(255,230,180,0.75)'); blob(sx, sy, 24, 24, '#fffdf2'); blob(sx, sy, 15, 15, '#ffffff');
+  });
+  sky.mapping = T.EquirectangularReflectionMapping;
+  scene.background = scene.environment = sky;
+  // sea: rolling swell in the vertex shader plus a moving ripple bump map
+  const ripple = canvasTex(256, 256, g => {
+    g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 900; i++) {
+      const v = 60 + Math.random() * 140 | 0;
+      g.fillStyle = `rgba(${v},${v},${v},0.5)`;
+      g.beginPath(); g.ellipse(Math.random() * 256, Math.random() * 256, 3 + Math.random() * 14, 2 + Math.random() * 4, 0.4, 0, 7); g.fill();
+    }
+  });
+  ripple.wrapS = ripple.wrapT = T.RepeatWrapping; ripple.repeat.set(294, 294); ripple.colorSpace = T.NoColorSpace;
+  const seaMat = new T.MeshStandardMaterial({ color: '#0e3b57', roughness: 0.32, metalness: 0.35, bumpMap: ripple, bumpScale: 3 });
+  const time = { value: 0 };
+  seaMat.onBeforeCompile = sh => {
+    sh.uniforms.time = time;
+    sh.vertexShader = 'uniform float time;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n transformed.z += sin(position.x*0.02 + time*1.1)*1.6 + sin(position.y*0.031 - time*0.8)*1.3;');
+  };
+  const sea = new T.Mesh(new T.PlaneGeometry(42000, 42000, 500, 500), seaMat);
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -1; sea.receiveShadow = true;
+  scene.add(sea);
+
+  const { mat, mesh, box, shipModel: buildShip, planeModel, animalModel } = Models(T, canvasTex, COLORS);
+
+  // Foam left on the water where the stern has been. The points stay put, so in a turn the wake
+  // curves behind the ship instead of swinging round with it.
+  const foam = canvasTex(256, 128, (g, w, h) => {
+    for (let i = 0; i < 2200; i++) {
+      const edge = Math.random() < 0.6 ? (Math.random() < 0.5 ? -1 : 1) * (0.72 + Math.random() * 0.26) : (Math.random() - 0.5) * 0.5;
+      g.fillStyle = `rgba(235,248,255,${0.15 + Math.random() * 0.35})`;
+      g.beginPath(); g.ellipse(Math.random() * w, h / 2 + edge * h / 2, 2 + Math.random() * 8, 1 + Math.random() * 3, 0, 0, 7); g.fill();
+    }
+  });
+  foam.wrapS = T.RepeatWrapping;
+  const wakeMat = new T.MeshBasicMaterial({ map: foam, transparent: true, depthWrite: false, vertexColors: true, side: T.DoubleSide });
+  const WAKE_POINTS = 70, WAKE_GAP = 0.35; // about 25 seconds of trail
+  function makeWake() {
+    const geo = new T.BufferGeometry(), n = (WAKE_POINTS + 1) * 2;
+    for (const [name, size] of [['position', 3], ['uv', 2], ['color', 4]]) geo.setAttribute(name, new T.BufferAttribute(new Float32Array(n * size), size).setUsage(T.DynamicDrawUsage));
+    geo.setIndex([...Array(WAKE_POINTS)].flatMap((_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]));
+    const mesh = new T.Mesh(geo, wakeMat);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    return { mesh, points: [], last: -1, travelled: 0 };
+  }
+  function drawWake(wake, s, t) {
+    const L = Sim.CLASSES[s.key].len, W = L / 8;
+    const stern = { x: s.x - Math.cos(s.heading) * L * 0.46, z: s.y - Math.sin(s.heading) * L * 0.46, heading: s.heading, born: t,
+      strength: s.hp > 0 && !s.dived ? Math.min(1, Math.abs(s.speed) / 25) : 0 };
+    if (t - wake.last > WAKE_GAP) {
+      const prev = wake.points[0];
+      wake.travelled += prev ? Math.hypot(stern.x - prev.x, stern.z - prev.z) : 0;
+      wake.points.unshift({ ...stern, along: wake.travelled });
+      wake.points.length = Math.min(wake.points.length, WAKE_POINTS);
+      wake.last = t;
+    }
+    const a = wake.mesh.geometry.attributes, head = wake.points[0];
+    const trail = [{ ...stern, along: head.along + Math.hypot(stern.x - head.x, stern.z - head.z) }, ...wake.points];
+    for (let i = 0; i <= WAKE_POINTS; i++) {
+      const p = trail[Math.min(i, trail.length - 1)], age = (t - p.born) / (WAKE_POINTS * WAKE_GAP);
+      const half = W * (0.45 + age * 3.2), alpha = i >= trail.length - 1 ? 0 : p.strength * Math.max(0, 1 - age) ** 1.5 * 0.85;
+      for (const [j, side] of [[0, -1], [1, 1]]) {
+        const v = i * 2 + j;
+        a.position.setXYZ(v, p.x - Math.sin(p.heading) * half * side, 2.4, p.z + Math.cos(p.heading) * half * side);
+        a.uv.setXY(v, p.along / 90, j);
+        a.color.setXYZW(v, 1, 1, 1, alpha);
+      }
+    }
+    a.position.needsUpdate = a.uv.needsUpdate = a.color.needsUpdate = true;
+  }
+  const removeModel = m => { scene.remove(m.group, m.wake.mesh); m.wake.mesh.geometry.dispose(); };
+
+  // Small fittings cost as much to draw as a whole hull and cannot be seen from far off: list them so they can be hidden.
+  function smallParts(group, limit) {
+    const parts = [];
+    group.traverse(o => {
+      if (!o.geometry || o.isInstancedMesh) return;
+      o.geometry.computeBoundingSphere();
+      if (o.isLine || o.geometry.boundingSphere.radius < limit) parts.push(o);
+    });
+    return parts;
+  }
+  const showParts = (parts, near) => { for (const o of parts) o.visible = near; };
+  function shipModel(s, isPlayer) {
+    const m = buildShip(s, isPlayer);
+    if (!m.sub) m.group.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+    m.wake = makeWake();
+    m.details = m.sub ? [] : smallParts(m.group, 12);
+    m.middle = m.sub ? [] : smallParts(m.group, Sim.CLASSES[s.key].len * 0.2); // hidden too in big, far-off fleets
+    return m;
+  }
+
+  const shellGeo = new T.SphereGeometry(2.5, 8, 8), shellMat = new T.MeshBasicMaterial({ color: '#ffd98a' });
+  const bombGeo = new T.CapsuleGeometry(2, 6, 4, 8), darkMat = mat('#20262b', 0.6);
+  const missileGeo = new T.CylinderGeometry(1.4, 1.4, 14, 8); missileGeo.rotateZ(-Math.PI / 2);
+  const torpGeo = new T.CylinderGeometry(2.2, 2.2, 18, 8); torpGeo.rotateZ(-Math.PI / 2);
+  const whiteMat = mat('#e8e8e8', 0.5);
+  const ring = mesh(new T.RingGeometry(150, 165, 48), new T.MeshBasicMaterial({ color: '#ffd257', side: T.DoubleSide, transparent: true, opacity: 0.8 }), 0, 4, 0);
+  ring.rotation.x = -Math.PI / 2; scene.add(ring);
+  // where the flown plane's weapon will hit
+  const sight = mesh(new T.RingGeometry(14, 20, 32), new T.MeshBasicMaterial({ color: '#ff4d3d', side: T.DoubleSide }), 0, 5, 0);
+  sight.rotation.x = -Math.PI / 2; scene.add(sight);
+
+  // one soft round sprite, tinted per particle
+  const puff = canvasTex(64, 64, g => {
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, '#fff'); grad.addColorStop(0.5, 'rgba(255,255,255,0.7)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+  });
+  // islands with trees beyond the edge of the battle area (ships never reach them), one with a lighthouse
+  const rock = mat('#6b6458', 0.05), green = mat('#3d5a34', 0.05), sand = mat('#c9b688', 0.05);
+  const trees = new T.InstancedMesh(new T.ConeGeometry(14, 46, 6), mat('#24421f', 0.05), 9 * 46), place = new T.Matrix4();
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.71 + 0.4, d = Sim.SEA + 700 + (i % 3) * 450, x = Math.cos(a) * d, z = Math.sin(a) * d, r = 220 + (i % 4) * 90, h = 70 + (i % 5) * 45;
+    const hill = (radius, height, m, up, turn) => { const o = mesh(new T.ConeGeometry(radius, height, 11, 3), m, x + turn * 40, up + height / 2, z - turn * 30); o.rotation.y = turn * 1.7; scene.add(o); };
+    scene.add(mesh(new T.CylinderGeometry(r * 1.15, r * 1.3, 12, 24), sand, x, 0, z));
+    hill(r, h, green, 4, 0); hill(r * 0.55, h * 1.5, rock, 4, 1); hill(r * 0.6, h * 0.8, green, 4, -1.6);
+    for (let j = 0; j < 46; j++) {
+      const q = Math.random() * 7, k = 0.45 + Math.random() * 0.55;
+      trees.setMatrixAt(i * 46 + j, place.makeTranslation(x + Math.cos(q) * r * k, h * (1 - k) + 24, z + Math.sin(q) * r * k));
+    }
+    if (i === 2) scene.add(mesh(new T.CylinderGeometry(12, 18, 150, 14), mat('#eceff1'), x + r, 80, z), mesh(new T.SphereGeometry(16, 12, 8), new T.MeshBasicMaterial({ color: '#ffe27a' }), x + r, 164, z));
+  }
+  scene.add(trees);
+  // every patrol boat on the sea, drawn in one go per part: hull, cabin, foam trail
+  const patrolParts = [
+    [new T.BoxGeometry(14, 3, 5).translate(0, 2, 0), mat('#8d979e', 0.4)],
+    [new T.ConeGeometry(2.5, 6, 4).rotateZ(-Math.PI / 2).translate(10, 2, 0), mat('#8d979e', 0.4)],
+    [new T.BoxGeometry(5, 3, 3.5).translate(-1, 5, 0), mat('#eef2f4', 0.4)],
+    [new T.PlaneGeometry(30, 4).rotateX(-Math.PI / 2).translate(-22, 0.8, 0), new T.MeshBasicMaterial({ color: '#dff4ff', transparent: true, opacity: 0.45, depthWrite: false })],
+  ].map(([geo, m]) => { const o = new T.InstancedMesh(geo, m, 3000); o.frustumCulled = false; scene.add(o); return o; });
+  const spin = new T.Object3D();
+  const gunGeo = new T.CylinderGeometry(0.5, 0.5, 6, 5).rotateZ(-Math.PI / 2).translate(5, 5, 0);
+  const patrolGun = new T.InstancedMesh(gunGeo, mat('#20262b', 0.5), 3000); patrolGun.frustumCulled = false; scene.add(patrolGun);
+  function drawPatrols(w) {
+    let n = 0, guns = 0;
+    for (const p of w.boats) {
+      spin.position.set(p.x, 0, p.y); spin.rotation.y = -p.heading; spin.updateMatrix();
+      spin.scale.setScalar([0.75, 1, 1.35][p.kind]); spin.updateMatrix(); // speedboat, launch, gunboat
+      for (const o of patrolParts) o.setMatrixAt(n, spin.matrix);
+      if (p.kind === 2) patrolGun.setMatrixAt(guns++, spin.matrix);
+      n++;
+    }
+    patrolGun.count = guns; patrolGun.instanceMatrix.needsUpdate = true;
+    for (const o of patrolParts) { o.count = n; o.instanceMatrix.needsUpdate = true; }
+  }
+  const sprites = [], objects = new Map(), moving = new T.Group(); scene.add(moving);
+  let shipsFor = null, models = [];
+  const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0), ndc = new T.Vector2(), hit = new T.Vector3();
+
+  // keeps one 3D object per sim object (plane, shell, ...), made on first sight
+  function sync(seen, item, make) {
+    let o = objects.get(item);
+    if (!o) { o = make(); objects.set(item, o); moving.add(o); if (item.kind === 'mg') o.scale.setScalar(0.5); }
+    seen.add(item);
+    return o;
+  }
+
+  three = {
+    draw(w) {
+      if (shipsFor !== w) {
+        models.forEach(removeModel);
+        models = w.ships.map(s => { const m = Object.assign(shipModel(s, s === w.player), { ship: s }); scene.add(m.group); return m; });
+        moving.clear(); objects.clear();
+        shipsFor = w;
+      }
+      w.ships.forEach((ship, i) => {
+        if (models[i]?.ship === ship) return;
+        const at = models.findIndex((m, j) => j > i && m.ship === ship);
+        const m = at >= 0 ? models.splice(at, 1)[0] : Object.assign(shipModel(ship, false), { ship });
+        if (at < 0) scene.add(m.group);
+        models.splice(i, 0, m);
+      });
+      models.splice(w.ships.length).forEach(removeModel);
+      // shadows and far-off crew are the first things to go when the sea fills up
+      const crowded = w.ships.length > 40;
+      const crowdedSea = crowded;
+      sun.castShadow = !crowded;
+      time.value = w.t;
+      drawPatrols(w);
+      ripple.offset.set(w.t * 0.02, w.t * 0.012);
+      w.ships.forEach((s, i) => {
+        const m = models[i], sinking = s.hp <= 0;
+        if (sinking) { s.sunk ??= w.t; m.paint.color.set('#222'); }
+        const down = sinking ? Math.min(1, (w.t - s.sunk) / 25) : 0;
+        let depth = 0;
+        if (m.sub) {
+          m.depth = (m.depth ?? (s.dived ? m.sub.depth : 0)) * 0.95 + (s.dived ? m.sub.depth : 0) * 0.05; // sinks and rises smoothly
+          depth = m.depth;
+          for (const k of m.sub.mats) { k.opacity = s.dived && !sinking ? (s.mother === w.player ? 0.8 : 0.4) : 1; k.depthTest = !s.dived || sinking; }
+          m.sub.prop.rotation.x = w.t * s.speed * 0.3;
+        }
+        if (m.group.userData.radar && !sinking) m.group.userData.radar.rotation.y = w.t * 2;
+        const sway = sinking || m.sub ? 0 : Math.min(0.06, 2.5 / Sim.CLASSES[s.key].len); // small boats toss more
+        m.group.position.set(s.x, -down * m.H * 3 - depth + Math.sin(w.t * 1.3 + i * 2) * sway * 20, s.y);
+        m.group.rotation.set(down * 0.5 + Math.sin(w.t * 0.9 + i) * sway, -s.heading, -down * 0.25 + Math.sin(w.t * 1.2 + i * 3) * sway * 0.6);
+        // crew only near the camera (too small to see further off), and not on a sinking or submerged deck
+        m.crew.group.visible = !sinking && !s.dived && camera.position.distanceTo(m.group.position) < (crowded ? 500 : 1500);
+        if (m.crew.group.visible) m.crew.update(w.t);
+        drawWake(m.wake, s, w.t);
+        const away = camera.position.distanceTo(m.group.position);
+        showParts(m.middle, !crowded || away < 1100);
+        showParts(m.details, away < (crowded ? 500 : 900));
+        const flag = m.group.userData.flag;
+        if (flag) flag.rotation.y = Math.sin(w.t * 5 + i) * 0.35;
+        const foe = s === w.player ? aimPoint() : Sim.nearest(s, Sim.alive(w, 1 - s.team));
+        if (!sinking && foe) m.turrets.forEach(t => (t.rotation.y = s.heading - Math.atan2(foe.y - s.y, foe.x - s.x)));
+      });
+      const seen = new Set();
+      for (const p of w.planes) {
+        const o = sync(seen, p, () => {
+          const model = planeModel(p.type, p.team);
+          model.userData.details = smallParts(model, 4);
+          return model;
+        });
+        // in a big battle, far aircraft are just body and wings
+        const close = camera.position.distanceTo(o.position);
+        if (!o.userData.rotor) o.children.forEach((part, i) => (part.visible = i < 2 || !crowdedSea || close < 600));
+        showParts(o.userData.details, close < (crowdedSea ? 300 : 500));
+        const low = p.type === 'torpedo' && p.ammo && p.home.target && Math.hypot(p.x - p.home.target.x, p.y - p.home.target.y) < 900;
+        const alt = Math.min(20 + p.age * 45, low ? 30 : p.type === 'fighter' ? 130 : p.type === 'helo' ? 65 : 100);
+        if (o.userData.rotor) o.userData.rotor.rotation.y = w.t * 30;
+        const turn = o.userData.h === undefined ? 0 : Math.atan2(Math.sin(p.heading - o.userData.h), Math.cos(p.heading - o.userData.h));
+        o.userData.h = p.heading;
+        o.userData.bank = (o.userData.bank || 0) * 0.9 + Math.max(-1, Math.min(1, turn * 40)) * 0.1;
+        o.position.set(p.x, alt, p.y);
+        o.rotation.set(o.userData.bank, -p.heading, 0, 'YXZ');
+      }
+      for (const sh of w.shells) {
+        if (sh.t < 0) continue;
+        const u = sh.t / sh.T, o = sync(seen, sh, () => sh.kind === 'bomb' ? mesh(bombGeo, darkMat) : mesh(shellGeo, shellMat));
+        if (sh.blast) o.scale.setScalar(4);
+        const z = sh.kind === 'bomb' ? 100 * (1 - u * u) : sh.kind === 'rocket' ? 90 * (1 - u) + 10 : 12 + 4 * sh.apex * u * (1 - u);
+        o.position.set(sh.x0 + (sh.x1 - sh.x0) * u, z, sh.y0 + (sh.y1 - sh.y0) * u);
+      }
+      for (const m of w.missiles) { const o = sync(seen, m, () => { const x = mesh(missileGeo, whiteMat); if (m.big) x.scale.setScalar(3); return x; }); o.position.set(m.x, 30, m.y); o.rotation.y = -m.heading; }
+      for (const a of w.zoo?.list ?? []) {
+        const o = sync(seen, a, () => animalModel(a.kind)), s = w.t * (a.kind === 'whale' ? 0.5 : 2) + a.phase;
+        const jumps = a.kind === 'dolphin' || a.kind === 'orca';
+        o.position.set(a.x, a.kind === 'gull' ? 70 + Math.sin(s) * 8 : a.kind === 'shark' ? -2 : jumps ? Math.max(-6, Math.sin(s) * 18) : Math.sin(s) * 5 - 1, a.y);
+        o.rotation.set(0, -a.heading, jumps ? Math.cos(s) * 0.5 : 0);
+      }
+      for (const m of w.mines) { const o = sync(seen, m, () => mesh(shellGeo, darkMat)); o.scale.setScalar(2.5); o.position.set(m.x, 1, m.y); }
+      for (const t of w.torpedoes) { const o = sync(seen, t, () => mesh(torpGeo, darkMat)); o.position.set(t.x, 1, t.y); o.rotation.y = -t.heading; }
+      for (const [item, o] of objects) if (!seen.has(item)) { moving.remove(o); objects.delete(item); }
+
+      let n = 0;
+      for (const p of FX.parts) {
+        if (p.kind === 'shipwake') continue; // the chart's wake dots: 3D draws a real trail instead
+        // each puff is drawn on its own, so in a big battle only the near ones, and not too many
+        if (crowdedSea && (n >= 450 || Math.hypot(p.x - camera.position.x, p.y - camera.position.z) > 1600)) continue;
+        let sp = sprites[n];
+        if (!sp) { sp = new T.Sprite(new T.SpriteMaterial({ map: puff, transparent: true, depthWrite: false })); sprites.push(sp); scene.add(sp); }
+        const u = p.age / p.life, glow = p.kind === 'fire' || p.kind === 'flash';
+        sp.visible = true;
+        sp.material.color.set(`rgb(${PART[p.kind]})`);
+        sp.material.blending = glow ? T.AdditiveBlending : T.NormalBlending;
+        sp.material.opacity = (p.kind === 'wake' ? 0.16 : p.kind === 'smoke' ? 0.6 : 0.95) * (1 - u);
+        sp.position.set(p.x, p.z + (p.kind === 'wake' ? 1.5 : 0), p.y);
+        sp.scale.setScalar(p.size * 2 * (p.kind === 'fire' ? 1 - u * 0.5 : 1 + u * 1.8));
+        n++;
+      }
+      for (; n < sprites.length; n++) sprites[n].visible = false;
+
+      const t = w.player.airTarget || w.player.target;
+      ring.visible = !!t && t.hp > 0;
+      if (ring.visible) ring.position.set(t.x, objects.get(t)?.position.y || 4, t.y);
+
+      const p = w.player, ride = w.piloted;
+      sight.visible = !!ride?.ammo || (!ride && p.hp > 0);
+      sight.scale.setScalar(ride ? 1 : 2.5);
+      if (!ride && sight.visible) { const a = Sim.clampRange(p, aimPoint(), Sim.CANNON.range); sight.position.set(a.x, 5, a.y); }
+      else if (sight.visible) {
+        const a = ride.type === 'torpedo' ? { x: ride.x + Math.cos(ride.heading) * 300, y: ride.y + Math.sin(ride.heading) * 300 } : Sim.impact(ride);
+        sight.position.set(a.x, 5, a.y);
+      }
+      const shake = () => (Math.random() - 0.5) * FX.shake * 14;
+      if (ride) {
+        const o = objects.get(ride), a = ride.heading + look;
+        camera.position.set(ride.x - Math.cos(a) * 140, o.position.y + 42, ride.y - Math.sin(a) * 140);
+        camera.lookAt(ride.x + Math.cos(a) * 150, o.position.y - 15, ride.y + Math.sin(a) * 150);
+      } else {
+        const a = p.heading + look, far = zoom * Math.max(1, Sim.CLASSES[p.key].len / 260);
+        camera.position.set(p.x - Math.cos(a) * 520 * far + shake(), 260 * far + shake(), p.y - Math.sin(a) * 520 * far + shake());
+        camera.lookAt(p.x + Math.cos(a) * 400, 0, p.y + Math.sin(a) * 400);
+      }
+      const lit = ride ?? p;
+      sun.target.position.set(lit.x, 0, lit.y);
+      sun.position.copy(sunDir).multiplyScalar(1000).add(sun.target.position);
+      renderer.render(scene, camera);
+    },
+    // the thing drawn closest to a canvas position (0..1): aircraft are high up, so compare on screen
+    pick(items, u, v) {
+      const off = o => {
+        hit.copy(objects.get(o)?.position ?? hit.set(o.x, 15, o.y)).project(camera);
+        return hit.z > 1 ? 1e9 : Math.hypot(hit.x - (u * 2 - 1), hit.y - (1 - v * 2));
+      };
+      return items.reduce((best, o) => (!best || off(o) < off(best) ? o : best), null);
+    },
+    // point on the sea under a canvas position (0..1); above the horizon = far that way
+    aim(u, v) {
+      ndc.set(u * 2 - 1, 1 - v * 2);
+      ray.setFromCamera(ndc, camera);
+      if (ray.ray.intersectPlane(plane, hit)) return { x: hit.x, y: hit.z };
+      const d = ray.ray.direction, k = 6000 / Math.hypot(d.x, d.z);
+      return { x: camera.position.x + d.x * k, y: camera.position.z + d.z * k };
+    },
+  };
+}
+
+// ---- combat modes ----
+const pointer = { u: 0.5, v: 0.5 };
+const aimPoint = () => mode === 'three' ? three.aim(pointer.u, pointer.v)
+  : (v => ({ x: v.x + (pointer.u - 0.5) * v.half * 2, y: v.y + (pointer.v - 0.5) * v.half * 2 }))(chartView(world));
+const playing = () => (mode === 'real' || mode === 'three') && world?.player && world.player.hp > 0 && Sim.winner(world) === null;
+// the enemy ship closest to where the mouse points
+const pointed = () => Sim.nearest(aimPoint(), Sim.alive(world, 1));
+// anything of the enemy's under the mouse, for missiles
+const locked = () => {
+  const list = Sim.targets(world, 0);
+  return mode === 'three' ? three.pick(list, pointer.u, pointer.v) : Sim.nearest(aimPoint(), list);
+};
+
+for (const canvas of [$('c2'), $('c3')]) {
+  const move = e => {
+    const r = canvas.getBoundingClientRect();
+    pointer.u = (e.clientX - r.left) / r.width;
+    pointer.v = (e.clientY - r.top) / r.height;
+    $('hitmark').style.left = canvas.offsetLeft + e.offsetX + 'px';
+    $('hitmark').style.top = canvas.offsetTop + e.offsetY + 'px';
+  };
+  canvas.onpointermove = move;
+  canvas.onpointerdown = e => {
+    move(e);
+    const thing = playing() && locked();
+    if (thing) ask(thing);
+  };
+}
+$('c3').addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(0.16, Math.min(2.5, zoom * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: false });
+
+// weapon: [sim function, ammo field, message, what it aims at]
+const EXTRA = {
+  strike30: ['fireAirstrike', 'strikes', 'Air strike on the way', () => aimPoint()],
+  cruise: ['fireCruise', 'cruises', 'Cruise missile away', () => locked()],
+  depth: ['fireDepthCharges', 'charges', 'Depth charges away', () => aimPoint()],
+  broadside: ['fireBroadside', 'bsCool', 'Full broadside!'],
+  flak: ['fireFlak', 'fkCool', 'Flak burst', () => aimPoint()],
+  napalm: ['fireNapalm', 'napalms', 'Fire bomb away', () => aimPoint()],
+  cluster: ['fireCluster', 'clCool', 'Cluster rocket away', () => aimPoint()],
+  ring: ['fireTorpedoRing', 'trCool', 'Torpedoes in every direction'],
+  emp: ['fireEMP', 'emps', 'EMP fired: enemy ships nearby are frozen'],
+  mine: ['dropMine', 'mines', 'Mine dropped'],
+};
+function order(what) {
+  if (!playing()) return;
+  const me = world.player;
+  const picker = { planes: 'plane', ship: 'ship', deploy: 'ship', sub: 'sub', boats12: 'boat' }[what];
+  if (picker) return openMenu(picker);
+  if (what === 'recall') { Sim.recall(world, me); Sim.callBoats(world, me); return say('All aircraft and patrol boats, come back'); }
+  if (what === 'guard') {
+    const n = Sim.launch(world, me, 'guard', 1);
+    return say(n ? 'Patrol plane going up to circle you. Press again for another.' : me.dived ? 'Surface first' : me.hangar.guard ? 'Flight deck is full' : 'No patrol planes left aboard');
+  }
+  const extra = {
+    autocannon: ['fireAutocannon', 'Autocannon firing at your target', 'Autocannon reloading'],
+    longgun: ['fireLongGun', 'Long gun fired', me.longs ? 'Long gun reloading' : 'No long shells left'],
+    sam: ['fireSAM', 'Anti-air missiles away', 'Nothing in the air within reach, or reloading'],
+    asroc: ['fireASROC', 'Rocket torpedoes away', me.torps > 1 ? 'Launcher reloading' : 'Out of torpedoes'],
+    smoke: ['fireSmoke', 'Smoke screen: the enemy cannot aim well at you', me.smokes ? 'Smoke already laid' : 'No smoke left'],
+  }[what];
+  if (extra) {
+    if (me.target?.hp <= 0 || !me.target) me.target = Sim.nearest(me, Sim.alive(world, 1));
+    const t = me.target, d = t ? Math.hypot(t.x - me.x, t.y - me.y) : 0, T = what === 'longgun' ? 1.5 + d / 700 : 0.05 + d / 1300;
+    if (what === 'autocannon' && d > 900) return say(`Target is too far for the autocannon (${Math.round(d)} m, it reaches 900 m)`);
+    const at = t ? { x: t.x + Math.cos(t.heading) * t.speed * T, y: t.y + Math.sin(t.heading) * t.speed * T } : aimPoint();
+    return say(Sim[extra[0]](world, me, at) ? extra[1] : me.dived ? 'Surface first' : extra[2]);
+  }
+  const big = { hypersonic: ['fireHypersonic', 'Hypersonic missile away'], ballistic: ['fireBallistic', 'Ballistic missile away'], artillery: ['fireArtillery', 'Rocket artillery firing'] }[what];
+  if (big) return say(Sim[big[0]](world, me, me.target?.hp > 0 ? me.target : aimPoint()) ? big[1] : 'Reloading or out');
+  if (what === 'missile') {
+    if (!Sim.fireMissile(world, me, locked())) say(!me.missiles ? 'Out of missiles' : me.msCool > 0 ? 'Missile tube reloading' : 'Nothing to lock on to');
+    return;
+  }
+  if (what === 'storm') {
+    say(Sim.fireStorm(world, me) ? 'Missile storm!' : me.storms ? 'Storm launchers reloading' : 'No missile storms left');
+    return;
+  }
+  if (what === 'mega') {
+    say(Sim.fireMega(world, me, aimPoint()) ? 'Mega shell away' : me.megas ? 'Mega gun reloading' : 'Out of mega shells');
+    return;
+  }
+  if (what === 'squad') {
+    const n = Sim.launch(world, me, 'helo', 10);
+    say(n ? `${n} helicopters taking off` : me.hangar.helo ? 'Flight deck is full' : 'No helicopters left');
+    return;
+  }
+  if (what === 'undo') return callBack(false);
+  if (what === 'auto') { me.auto = !me.auto; return say(me.auto ? 'Turrets firing by themselves' : 'Automatic turrets off'); }
+  if (what === 'laser') { me.laser = !me.laser; return say(me.laser ? 'Laser defence ON' : 'Laser defence off'); }
+  if (EXTRA[what]) {
+    const [fire, ammo, done, aim] = EXTRA[what];
+    const cooling = ammo.endsWith('Cool'); // some weapons never run out, they only reload
+    return say(Sim[fire](world, me, aim && aim()) ? done : cooling || me[ammo] ? 'Not ready (reloading, out of range or under water)' : 'None left');
+  }
+  if (what === 'dive') {
+    say(!Sim.dive(me) ? 'Only a submarine can dive' : me.dived ? 'Diving: torpedoes and missiles only' : 'Surfacing: all weapons ready');
+    return;
+  }
+  if (me.dived && ['autocannon', 'longgun', 'sam', 'smoke', 'cannon', 'barrage', 'mega', 'rail', 'mg', 'squad', ...Object.keys(Sim.PLANES)].includes(what)) return say('You are under water. Press P to surface first.');
+  if (what === 'mg') return toggleWeapon('mg');
+  if (what === 'cannon') {
+    if (Sim.fireCannons(world, me, aimPoint())) say('Cannons firing');
+    return;
+  }
+  if (what === 'barrage') {
+    if (!Sim.fireBarrage(world, me, aimPoint())) say(me.barrages ? 'Rocket racks reloading' : 'Out of rockets');
+    return;
+  }
+  if (what === 'salvo') {
+    if (!Sim.fireSalvo(world, me, locked())) say(!me.missiles ? 'Out of missiles' : me.svCool > 0 ? 'Missile tubes reloading' : 'Nothing to lock on to');
+    return;
+  }
+  if (what === 'rail') {
+    if (!Sim.fireRail(world, me, aimPoint())) say('Railgun charging');
+    return;
+  }
+  if (what === 'flares') {
+    say(Sim.fireFlares(world, me) ? 'Flares away' : me.flares ? 'Flare launcher reloading' : 'Out of flares');
+    return;
+  }
+  if (what === 'torps') {
+    if (!Sim.fireTorpedoes(world, me, aimPoint())) say(!me.torps ? 'Out of torpedoes' : 'Torpedo tubes reloading');
+    return;
+  }
+  if (what !== 'helo' && !Sim.CLASSES[me.key].air) return say('Only carriers have planes. Press 4 for a helicopter.');
+  if (!me.target || me.target.hp <= 0) me.target = pointed();
+  const n = Sim.launch(world, me, what, 1);
+  if (n) world.pilotNext = true;
+  say(n ? `You are flying the ${Sim.PLANES[what].name.toLowerCase()}` : me.hangar[what] ? 'Flight deck is full' : 'None left in the hangar');
+}
+// number keys for each aircraft
+const SHIFT_KEYS = { Digit1: 'stealthfighter', Digit2: 'rocketplane', Digit3: 'jetbomber', Digit4: 'fortress', Digit5: 'reaper', Digit6: 'tdrone', Digit7: 'seaplane', Digit8: 'tiltrotor', Digit9: 'scramjet', Digit0: 'glider' };
+const FLY_KEY = { ...Object.fromEntries(Object.entries(SHIFT_KEYS).map(([code, type]) => [type, `⇧${code.slice(-1)}`])), multirole: '=', attack: '[', carpet: ']', patrol: '\\', fighter: '1', bomber: '2', torpedo: '3', helo: '4', interceptor: '6', strike: '7', heavy: '8', stealth: '9', gunship: '0', drone: '-' };
+// the newest planes have buttons only: the keyboard is full
+Object.assign(FLY_KEY, { nightfighter: '✈', missilebomber: '✈', bunker: '✈', kamikaze: '✈', asw: '✈', blimp: '✈', lightjet: '✈', superiority: '✈', strategic: '✈', hgunship: '✈', raptor: '✈', eagle: '✈', f47: '✈', warthog: '✈', spectre: '✈', spirit: '✈', stratofortress: '✈', switchblade: '✈', spaceplane: '✈', nukebomber: '✈', torpedojet: '✈', airfortress: '✈' });
+for (const [type, key] of Object.entries(FLY_KEY)) {
+  const b = document.createElement('button');
+  b.textContent = `${key} ${Sim.PLANES[type].name}`;
+  b.onclick = () => { order(type); b.blur(); };
+  $('flybtns').append(b);
+}
+// the pick menu: one button per thing you can send, so you choose exactly what goes out
+let menu = 'ship';
+const TITLES = { target: 'Shoot at what?', plane: 'Which plane?', ship: 'Which ship?', sub: 'Which submarine?', boat: 'Which patrol boat?' };
+const BOATS = { '': ['Patrol boat', 'Machine gun and rockets'], gun: ['Gun boat', 'Twice the machine gun, no rockets'], rocket: ['Rocket boat', 'Twice the rockets, no machine gun'] };
+const planeText = c => !c.weapon ? 'Bombs, torpedoes and missiles' : `${c.weapon === 'crash' ? 'Dives into the target' : `${c.ammo} ${c.weapon}${c.ammo === 1 ? '' : c.weapon === 'torpedo' ? 'es' : 's'}`}${c.hunts ? ' · fights planes' : ''}`;
+function choices() {
+  const p = world.player;
+  if (menu === 'target') { // one entry per kind of enemy, the closest of that kind first
+    const kinds = new Map();
+    const away = o => Math.hypot(o.x - p.x, o.y - p.y);
+    for (const o of Sim.targets(world, 0).sort((a, b) => !!b.key - !!a.key || away(a) - away(b))) {
+      const name = Sim.CLASSES[o.key]?.name || Sim.PLANES[o.type]?.name || 'Missile, torpedo or mine';
+      kinds.has(name) ? kinds.get(name).n++ : kinds.set(name, { o, n: 1 });
+    }
+    return [...kinds].map(([name, k]) => [name, k.n, `closest ${Math.round(away(k.o))} m`, () => ask(k.o)]);
+  }
+  if (menu === 'boat') return Object.entries(BOATS).map(([load, [name, text]]) => [name, p.boats, text, () => sendBoat(load, name)]);
+  if (menu === 'plane') return Object.entries(p.hangar || {}).filter(([, n]) => n > 0).map(([type, n]) => [Sim.PLANES[type].name, n, planeText(Sim.PLANES[type]), () => sendPlane(type)]);
+  return Object.entries(p.docks || {}).filter(([key]) => menu === 'ship' || Sim.CLASSES[key].sub).map(([key, n]) => [Sim.CLASSES[key].name, n, BOAT_TEXT[key], () => launchShip(key)]);
+}
+function fillDocks() {
+  $('undo').hidden = !world.player.docks;
+  $('docktitle').textContent = `${TITLES[menu]} (the battle is paused)`;
+  $('deployall').hidden = $('undoall').hidden = menu !== 'ship' || !world.player.docks;
+  $('docklist').replaceChildren(...choices().map(([name, n, text, send]) => {
+    const b = document.createElement('button');
+    b.innerHTML = `<b>${name}</b> × ${n || 0}<br><small>${text}</small>`;
+    b.disabled = !n;
+    b.onclick = () => { $('dock').hidden = true; send(); };
+    return b;
+  }));
+  if (!$('docklist').children.length) $('docklist').textContent = 'None left aboard';
+}
+function openMenu(kind) {
+  if (!playing()) return;
+  $('dock').hidden = !$('dock').hidden && menu === kind; // same key again closes it
+  menu = kind;
+  keys.clear(); fillDocks();
+}
+function sendPlane(type) {
+  const me = world.player;
+  if (!me.target || me.target.hp <= 0) me.target = pointed();
+  const n = Sim.launch(world, me, type, 1);
+  say(n ? `${Sim.PLANES[type].name} taking off. Press Tab to fly it yourself.` : me.dived ? 'Surface first' : 'Flight deck is full');
+}
+function sendBoat(load, name) {
+  const me = world.player;
+  if (!me.target || me.target.hp <= 0) me.target = pointed();
+  say(Sim.sendBoats(world, me, me.target, 1, load || undefined) ? `${name} away. R calls it back.` : 'Surface first');
+}
+const launched = () => world.ships.filter(x => x.mother === world.player && x.hp > 0);
+function launchShip(key) {
+  world.player.deployCool = 0;
+  const ship = Sim.deploy(world, world.player, key);
+  say(ship ? `${Sim.CLASSES[key].name} launched. Wrong one? Call it back.` : `${Sim.MAX_LAUNCHED} ships are already out. Send more when one sinks.`);
+  fillDocks();
+  return ship;
+}
+function callBack(all) {
+  if (!playing()) return;
+  const list = all ? launched() : launched().slice(-1);
+  list.forEach(x => Sim.recallShip(world, world.player, x));
+  say(!list.length ? 'No launched ships to call back' : all ? 'All launched ships are back aboard' : `${Sim.CLASSES[list[0].key].name} is back aboard`);
+  fillDocks();
+}
+$('dockclose').onclick = () => { $('dock').hidden = true; };
+$('undo').onclick = () => { $('undo').blur(); callBack(false); };
+$('undoall').onclick = () => callBack(true);
+$('deployall').onclick = () => {
+  // one of each type in turn, until nothing more can go out
+  let sent = true;
+  while (sent) {
+    sent = false;
+    for (const k of Object.keys(world.player.docks)) if (world.player.docks[k] && launchShip(k)) sent = true;
+  }
+  say(`${launched().length} ships are on the water`);
+};
+for (const id of ['squad', 'mg', 'cannon', 'barrage', 'missile', 'salvo', 'torps', 'rail', 'storm', 'mega', 'flares', 'recall', 'dive', 'strike30', 'cruise', 'depth', 'emp', 'dropmine', 'laser', 'broadside', 'flak', 'napalm', 'cluster', 'ring', 'boats12', 'guard', 'turrets', 'sub', 'autocannon', 'longgun', 'sam', 'asroc', 'smoke', 'hypersonic', 'ballistic', 'artillery', 'planes', 'ship']) $(id).onclick = () => { order({ dropmine: 'mine', turrets: 'auto' }[id] || id); $(id).blur(); };
+
+$('quick').append($('boats12'), $('sub'), $('undo'));
+for (const id of ['boats12', 'sub']) $(id).classList.add('big');
+let autoFire = false;
+// the weapons you turned on. Fire, Space and Auto fire use these; none picked = all of them
+const WEAPON_IDS = [...$('weapons').querySelectorAll('button')].map(b => b.id);
+const picked = new Set();
+// only some weapons can hit a plane or missile; the rest stay on the enemy ship
+const aimFor = name => (['missile', 'sam', 'flak', 'autocannon', 'mg', 'beam'].includes(name) && world.player.airTarget) || world.player.target;
+function toggleWeapon(name) {
+  if (!playing()) return;
+  const on = !picked.delete(name);
+  if (on) picked.add(name);
+  setAuto(picked.size > 0);
+  say(on ? `${$(name).textContent} is ON and firing at your target` : picked.size ? `${$(name).textContent} is off` : 'Holding fire');
+}
+for (const id of WEAPON_IDS) $(id).onclick = () => { toggleWeapon(id); $(id).blur(); };
+$('autofire').onclick = () => { ordered = null; $('confirm').hidden = true; setAuto(!autoFire); $('autofire').blur(); };
+// picking a target only marks it; SHOOT IT starts auto fire on that one thing
+let pending = null, ordered = null;
+const nameOf = o => Sim.CLASSES[o.key]?.name || Sim.PLANES[o.type]?.name || 'missile, torpedo or mine';
+function setAuto(on) {
+  autoFire = on;
+  $('autofire').textContent = `Auto fire: ${on ? 'ON' : 'off'}`;
+}
+function ask(thing) {
+  const p = world.player;
+  if (Sim.CLASSES[thing.key]) { p.target = thing; p.airTarget = null; }
+  else p.airTarget = thing;
+  pending = thing; ordered = null; setAuto(false);
+  $('confirm').hidden = false;
+  $('confirmtext').textContent = `Target: ${nameOf(thing)}, ${Math.round(Math.hypot(thing.x - p.x, thing.y - p.y))} m away.`;
+}
+$('pickt').onclick = () => { $('pickt').blur(); openMenu('target'); };
+$('yes').onclick = () => { $('yes').blur(); ordered = pending; $('confirm').hidden = true; setAuto(true); say(`Shooting the ${nameOf(ordered)} until it is destroyed`); };
+$('no').onclick = () => { $('no').blur(); $('confirm').hidden = true; world.player.airTarget = world.player.target = null; say('Holding fire'); };
+$('fire').onpointerdown = () => keys.add('Space');
+$('fire').onpointerup = $('fire').onpointerleave = () => { keys.delete('Space'); $('fire').blur(); };
+const KEYS = { Digit1: 'fighter', Digit2: 'bomber', Digit3: 'torpedo', Digit4: 'helo', Digit5: 'squad', Digit6: 'interceptor', Digit7: 'strike', Digit8: 'heavy', Digit9: 'stealth', Digit0: 'gunship', Minus: 'drone', KeyU: 'deploy', Backspace: 'undo', KeyY: 'strike30', KeyI: 'cruise', Comma: 'depth', Slash: 'emp', Period: 'mine', KeyL: 'laser',
+  KeyZ: 'planes', KeyX: 'ship', Quote: 'napalm', KeyO: 'cluster', Enter: 'boats12', Backquote: 'ring', Semicolon: 'auto', Equal: 'multirole', BracketLeft: 'attack', BracketRight: 'carpet', Backslash: 'patrol', KeyK: 'storm', KeyJ: 'mega', KeyM: 'mg', KeyG: 'cannon', KeyB: 'barrage', KeyF: 'missile', KeyN: 'salvo', KeyT: 'torps', KeyH: 'rail', KeyC: 'flares', KeyR: 'recall', KeyP: 'dive' };
+addEventListener('keydown', e => {
+  if (mode === 'grid' && e.code === 'KeyR') $('rotate').click();
+  if ((mode !== 'real' && mode !== 'three') || e.metaKey || e.ctrlKey) return;
+  if (['Space', 'Tab', 'Slash', 'Backspace', 'Enter'].includes(e.code) && (e.code !== 'Enter' || playing())) e.preventDefault();
+  if ((e.code === 'KeyV' || e.code === 'Tab') && !e.repeat && playing()) switchPlane(e.code === 'Tab');
+  // Shift + number flies the newest aircraft. While flying a helicopter, Z and X are its own weapons.
+  const what = (e.shiftKey && (SHIFT_KEYS[e.code] || (e.code === 'Enter' && 'guard'))) || KEYS[e.code];
+  if (what && !e.repeat && !(world?.piloted && (e.code === 'KeyZ' || e.code === 'KeyX'))) order(what);
+  if (e.code === 'Escape') $('dock').hidden = true;
+  keys.add(e.code);
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+// V: ship <-> plane. Tab: next plane in the air.
+function switchPlane(next) {
+  const mine = world.planes.filter(p => p.home === world.player);
+  const at = mine.indexOf(world.piloted);
+  const to = !next && world.piloted ? null : mine[(at + 1) % mine.length] || null;
+  if (to) { to.returning = false; to.awayFromDeck ||= Math.hypot(to.x - to.home.x, to.y - to.home.y) > 250; }
+  world.piloted = to;
+  world.pilotNext = false;
+  say(to ? `You are flying a ${Sim.PLANES[to.type].name.toLowerCase()}` : mine.length ? 'Back on the bridge' : 'Nothing in the air. Press a number key.');
+}
+
+const BOAT_TEXT = {
+  mothership: 'Strongest of all. Carries and launches every other ship',
+  carrier: 'The most powerful ship: most of everything', escort: 'Small carrier with planes', dreadnought: 'Huge slow gun platform',
+  battleship: 'Big guns, thick armour', battlecruiser: 'Big guns, fast', heavycruiser: 'Balanced all-rounder', cruiser: 'Lots of missiles',
+  frigate: 'Missiles and anti-air', destroyer: 'Fast, many torpedoes', corvette: 'Small and quick', missileboat: 'Tiny, full of missiles',
+  torpedoboat: 'Tiny, full of torpedoes', submarine: 'Underwater: hard to hurt',
+  aegis: 'Shoots down planes and missiles', arsenal: 'A floating box of missiles', monitor: 'Two giant long-range guns', dronecarrier: 'Sends out swarms of drones',
+  superbattleship: 'The biggest guns there are', hybrid: 'Half battleship, half carrier', assault: 'Carries gunships and helicopters',
+  littoral: 'Fast and well armed', cutter: 'Small patrol ship', rocketship: 'Huge rocket volleys',
+  ironclad: 'Small but thick-skinned', catamaran: 'Twin hulls, very fast', hydrofoil: 'Flies over the water', minelayer: 'Packed with torpedoes and mines',
+  command: 'Big radars, planes and drones', heavydestroyer: 'A destroyer with more of everything',
+  missilesub: 'Underwater, full of missiles', minisub: 'Tiny underwater boat', lightcarrier: 'Fast carrier with planes',
+  flakship: 'Shreds planes and missiles', fastattack: 'Very fast little fighter', icebreaker: 'Slow and very hard to sink',
+  missiledestroyer: 'Fires clouds of missiles', railship: 'Very long range railguns', assaultcarrier: 'Big carrier with gunships', rocketcruiser: 'Twelve rocket guns',
+  lasership: 'Burns down planes and missiles', abmcruiser: 'Stops incoming missiles', stealthbattleship: 'Big guns and hard to hit',
+  supercruiser: 'Fast and heavily armed', missilebattleship: 'Guns and a huge missile load',
+  stealthship: 'Hard to hit', repair: 'Heals friends nearby', hovercraft: 'Fastest thing on the water', gunboat: 'Four quick guns',
+};
+function showPicker(on) {
+  $('pick').hidden = !on;
+  $('battle').hidden = on;
+}
+function pickBoat() {
+  world = null; FX.clear(); showPicker(true); $('dock').hidden = true;
+  say('Choose your boat');
+}
+for (const [key, text] of Object.entries(BOAT_TEXT)) {
+  const b = document.createElement('button');
+  b.innerHTML = `<b>${Sim.CLASSES[key].name}</b><br>${text}<br>hull ${Sim.LOADOUT[key].hp} · helicopters ${Sim.LOADOUT[key].helo}`;
+  b.onclick = () => newBattle(key);
+  $('boats').append(b);
+}
+
+function newBattle(boat) {
+  FX.clear(); showPicker(false);
+  const { blue, red, playerIndex } = Sim.battleFleets(boat);
+  world = Sim.createWorld(blue, red, Date.now() | 0, playerIndex);
+  $('dock').hidden = $('confirm').hidden = true; ordered = null; fillDocks();
+  keys.clear(); look = 0; zoom = 1;
+  $('hud').textContent = $('feed').textContent = '';
+  say('Hold SPACE to fire everything. Z picks a plane, X picks a ship, Enter picks a patrol boat (the battle pauses while you choose).');
+}
+$('restart').onclick = () => { $('restart').blur(); pickBoat(); };
+
+function control(dt) {
+  const p = world.player, c = world.controls, turn = keys.has('KeyD') - keys.has('KeyA');
+  if (world.piloted) {
+    p.rudder = 0; // the carrier holds its course while you fly
+    c.rudder = turn;
+    c.throttle = keys.has('KeyW') ? 1.3 : keys.has('KeyS') ? (world.piloted.type === 'helo' ? 0 : 0.6) : 1;
+    c.fire = keys.has('Space');
+    c.gun = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    c.torp = keys.has('KeyX');
+    c.missile = keys.has('KeyZ');
+    c.lock = c.missile || (c.fire && Sim.PLANES[world.piloted.type].weapon === 'missile') ? locked() : null;
+  } else {
+    if (keys.has('KeyW')) p.throttle = Math.min(1, p.throttle + dt);
+    if (keys.has('KeyS')) p.throttle = Math.max(-0.3, p.throttle - dt);
+    p.rudder = turn;
+    if (keys.has('KeyG')) Sim.fireCannons(world, p, aimPoint());
+  }
+  const there = Sim.targets(world, 0);
+  if (ordered && !there.includes(ordered)) { ordered = null; setAuto(false); say('Target destroyed. Pick another one.'); }
+  if (!$('confirm').hidden && !there.includes(pending)) $('confirm').hidden = true;
+  if (!p.target || p.target.hp <= 0) p.target = Sim.nearest(p, Sim.alive(world, 1));
+  if (p.airTarget && !there.includes(p.airTarget)) p.airTarget = null;
+  if (autoFire || (!world.piloted && keys.has('Space'))) {
+    if (picked.size) for (const name of picked) Sim.fireWeapon(world, p, name, aimFor(name));
+    else p.airTarget ? Sim.fireAir(world, p, p.airTarget) : Sim.fireAll(world, p);
+  }
+  for (const name of WEAPON_IDS) {
+    if (picked.has(name)) $(name).dataset.state = !autoFire && !keys.has('Space') ? 'WAITING' : Sim.weaponState(world, p, name, aimFor(name)) || 'ON';
+    else delete $(name).dataset.state;
+  }
+  look += (keys.has('KeyE') - keys.has('KeyQ')) * 1.5 * dt;
+}
+
+// weapon buttons fill up as they reload
+const RELOAD = { cannon: ['cool', Sim.CANNON.reload], barrage: ['rkCool', Sim.BARRAGE.reload], missile: ['msCool', 0.4], salvo: ['svCool', Sim.SALVO.reload], torps: ['tpCool', 3],
+  rail: ['rlCool', Sim.RAIL.reload], storm: ['stCool', Sim.STORM.reload], mega: ['mgaCool', Sim.MEGA.reload], flares: ['flCool', 3] };
+function drawReloads(p) {
+  for (const [id, [key, full]] of Object.entries(RELOAD)) {
+    const done = Math.round(100 * (1 - Math.max(0, p[key]) / full));
+    $(id).style.background = `linear-gradient(90deg, ${done < 100 ? '#5a4420' : '#17364c'} ${done}%, #0b1a26 ${done}%)`;
+  }
+}
+
+function drawHud() {
+  drawReloads(world.player);
+  $('dive').hidden = !Sim.CLASSES[world.player.key].sub;
+  const incoming = world.missiles.filter(m => m.target === world.player).length;
+  const p = world.player, air = type => world.planes.filter(q => q.home === p && q.type === type).length + p.queue.filter(q => q === type).length;
+  const line = (label, type) => `${label} ${String(p.hangar[type]).padStart(3)}+${air(type)}`;
+  const q = world.piloted;
+  const full = $('more').open;
+  $('hud').textContent = [
+    incoming ? `!! ${incoming} MISSILE${incoming > 1 ? 'S' : ''} INCOMING: press C` : '',
+    q ? `FLYING ${Sim.PLANES[q.type].name.toUpperCase()}  health ${Math.max(0, Math.ceil(100 * q.hp / Sim.PLANES[q.type].hp))}%  ${q.type === 'helo' ? `bombs ${q.load.bomb}  torpedoes ${q.load.torp}  missiles ${q.load.missile}` : q.ammo ? `ARMED x${q.ammo}` : 'EMPTY: fly over your boat to land'}` : '',
+    p.fire > 0 || p.flood > 0 ? `!! ${p.fire > 0 ? 'FIRE ABOARD  ' : ''}${p.flood > 0 ? 'FLOODING' : ''}` : '',
+    Sim.CLASSES[p.key].sub ? (p.dived ? 'SUBMERGED (P to surface)' : 'SURFACED (P to dive)') : '',
+    `HULL ${Math.ceil(p.hp)}/${p.maxHp}   SPEED ${Math.round(Math.abs(p.speed))}`,
+    // two to a line, only the kinds this boat actually carries
+    ...(full ? Object.entries(FLY_KEY) : []).filter(([t]) => p.hangar[t] || air(t)).map(([t, k]) => line(`${k} ${Sim.PLANES[t].name.padEnd(15)}`, t).padEnd(27))
+      .reduce((rows, x, i) => (i % 3 ? (rows[rows.length - 1] += x) : rows.push(x), rows), []),
+    !full && `PLANES ABOARD ${Object.values(p.hangar).reduce((a, b) => a + b, 0)}   IN THE AIR ${world.planes.filter(x => x.home === p).length}`,
+    full && `Y STRIKES ${p.strikes}  I CRUISE ${p.cruises}  , DEPTH ${p.charges}  . MINES ${p.mines}  / EMP ${p.emps}  L LASER ${p.laser ? 'ON' : 'off'}`,
+    p.docks ? `U SHIPS ABOARD ${Object.values(p.docks).reduce((a, b) => a + b, 0)}` : '',
+    `PATROL BOATS ABOARD ${p.boats}   OUT ${world.boats.filter(b => b.home === p).length}   (Enter)`,
+    `PATROL PLANES ABOARD ${p.hangar.guard}   UP ${world.planes.filter(q => q.home === p && q.type === 'guard').length}   (Shift+Enter)`,
+    `CHINA SHIPS ${Sim.alive(world, 1).length}   USA SHIPS ${Sim.alive(world, 0).length - (p.hp > 0 ? 1 : 0)}   K STORMS ${p.storms}   J MEGA ${p.megas}`,
+    full && `G CANNONS ${p.cool > 0 ? 'loading' : 'READY'}   B ROCKETS ${p.barrages}`,
+    `F/N MISSILES ${p.missiles}   T TORPEDOES ${p.torps}   C FLARES ${p.flares}`,
+    full && `LONG SHELLS ${p.longs}${p.lgCool > 0 ? ' (loading)' : ''}   SMOKE ${p.smokes}${p.smoke > 0 ? ' (laid)' : ''}`,
+    p.airTarget ? `TARGET ${Sim.PLANES[p.airTarget.type]?.name || 'missile, torpedo or mine'}  ${Math.round(Math.hypot(p.x - p.airTarget.x, p.y - p.airTarget.y))} m` : p.target ? `TARGET ${Sim.CLASSES[p.target.key].name} ${Math.round(100 * p.target.hp / Sim.CLASSES[p.target.key].hp)}%  ${Math.round(Math.hypot(p.x - p.target.x, p.y - p.target.y))} m` : '',
+  ].filter(Boolean).join('\n');
+  $('feed').textContent = FX.feed.filter(f => world.t - f.at < 7).map(f => f.text).join('\n');
+  $('hitmark').style.opacity = performance.now() - FX.hitAt < 180 ? 1 : 0;
+}
+
+// ---- battle simulator ----
+let watching = false, batchId = 0;
+for (const id of ['fleetA', 'fleetB']) {
+  for (const [key, c] of Object.entries(Sim.CLASSES)) {
+    const label = document.createElement('label');
+    const n = id === 'fleetA' ? (key === 'carrier' ? 1 : 0) : (key === 'battleship' ? 1 : 0);
+    label.innerHTML = ` ${c.name}s <input type="number" min="0" max="8" value="${n}" data-key="${key}">`;
+    $(id).append(label);
+  }
+}
+const fleet = id => [...$(id).querySelectorAll('input')]
+  .flatMap(i => Array(Math.max(0, Math.min(8, Math.floor(+i.value) || 0))).fill(i.dataset.key));
+function fleets() {
+  const a = fleet('fleetA'), b = fleet('fleetB');
+  if (a.length && b.length) return [a, b];
+  say('Each fleet needs at least one ship');
+}
+$('runbatch').onclick = () => {
+  const f = fleets();
+  if (!f) return;
+  const runs = Math.max(1, Math.min(5000, Math.floor(+$('runs').value) || 1));
+  const tally = { 0: 0, 1: 0, draw: 0 }, id = ++batchId;
+  let done = 0;
+  watching = false; say('');
+  (function chunk() {
+    if (id !== batchId) return;
+    for (const end = Math.min(runs, done + 5); done < end; done++) tally[Sim.runBattle(...f, done + 1)]++;
+    const pct = n => (100 * n / done).toFixed(1) + '%';
+    $('result').textContent = `${done}/${runs} battles — America wins ${pct(tally[0])}, China wins ${pct(tally[1])}, draws ${pct(tally.draw)}`;
+    if (done < runs) setTimeout(chunk);
+  })();
+};
+$('watch').onclick = () => {
+  const f = fleets();
+  if (!f) return;
+  batchId++;
+  FX.clear();
+  world = Sim.createWorld(...f, Date.now() | 0);
+  watching = true; $('result').textContent = ''; say('Watching at 4× speed');
+};
+
+// ---- modes and main loop ----
+async function setMode(m) {
+  $('dock').hidden = true;
+  mode = m; world = null; watching = false; batchId++; keys.clear(); clearTimeout(gridTimer); FX.clear();
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  const section = m === 'real' || m === 'three' ? 'arena' : m;
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === section));
+  $('c2').hidden = m !== 'real';
+  $('c3').hidden = m !== 'three';
+  $('extra3d').hidden = $('radar').hidden = m !== 'three';
+  $('hitmark').style.opacity = 0;
+  if (m === 'grid') return newGrid();
+  if (m === 'auto') { $('result').textContent = ''; return say('Pick two fleets'); }
+  if (m === 'three' && !three) {
+    say('Loading 3D…');
+    try { await init3d(); }
+    catch (e) { console.error(e); return say('3D needs an internet connection (Three.js) and WebGL'); }
+    if (mode !== 'three') return;
+  }
+  pickBoat();
+}
+document.querySelectorAll('nav button').forEach(b => (b.onclick = () => { b.blur(); setMode(b.dataset.mode); }));
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!world) return;
+  const manual = mode === 'real' || mode === 'three';
+  const over = Sim.winner(world) !== null || (world.player && world.player.hp <= 0);
+  if (!$('dock').hidden && manual) { if (mode === 'three') three.draw(world); else draw2d($('c2'), world); return; } // paused
+  if (manual || watching) {
+    if (manual && !over) control(dt);
+    // the sea keeps burning after the battle is decided
+    for (let i = 0; i < (watching ? 4 : 1); i++) { Sim.step(world, dt); FX.consume(world); }
+    FX.emit(world);
+    FX.update(dt * (watching ? 4 : 1));
+    if (manual) {
+      drawHud();
+      if (world.player.hp <= 0) say('Your boat is lost. Press New battle.');
+      else if (Sim.winner(world) === 0) say('Victory for America! The Chinese fleet is sunk.');
+    } else if (over) {
+      const w = Sim.winner(world);
+      say(w === 'draw' ? 'Both fleets are sunk' : `${w ? 'China' : 'America'} wins`);
+    }
+  }
+  if (mode === 'three') { three.draw(world); draw2d($('radar'), world, true); }
+  else draw2d(mode === 'auto' ? $('c4') : $('c2'), world);
+}
+setMode('grid');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
