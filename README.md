@@ -1,5 +1,7 @@
 # Broadside
 
+**▶ [Play now](https://father-son-gameshop.github.io/broadside/)**
+
 *A game from [Father & Son Game Shop](https://github.com/father-son-gameshop).*
 
 ![3D carrier command: the carrier at sea with the weapon buttons, ship status and radar](docs/images/carrier-command.png)
