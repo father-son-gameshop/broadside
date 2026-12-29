@@ -1,5 +1,9 @@
 # Broadside
 
+*A game from [Father & Son Game Shop](https://github.com/father-son-gameshop).*
+
+![3D carrier command: the carrier at sea with the weapon buttons, ship status and radar](docs/images/carrier-command.png)
+
 An original naval battle game and simulator. Open `index.html` in a browser; no install, no server.
 
 | Mode | What you do |
